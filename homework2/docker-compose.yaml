@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  # Nginx reverse proxy для маршрутизации запросов
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+    depends_on:
+      - web-app
+      - admin-panel
+    networks:
+      - app-network
+
+  # Основное веб-приложение для главной страницы
+  web-app:
+    build: .
+    environment:
+      - FLASK_APP=app.py
+      - FLASK_ENV=production
+    volumes:
+      - ./web_app:/app
+    networks:
+      - app-network
+
+  # Админ-панель
+  admin-panel:
+    image: phpmyadmin/phpmyadmin:latest
+    environment:
+      PMA_HOST: admin-db
+      PMA_USER: admin
+      PMA_PASSWORD: admin123
+      MYSQL_ROOT_PASSWORD: root123
+    networks:
+      - app-network
+
+  # База данных для админ-панели
+  admin-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: admin_db
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: admin123
+    volumes:
+      - admin_db_data:/var/lib/mysql
+    networks:
+      - app-network
+
+volumes:
+  admin_db_data:
+
+networks:
+  app-network:
+    driver: bridge
