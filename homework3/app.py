@@ -10,7 +10,7 @@ app = Flask(__name__)
 
 # Application configuration
 APP_NAME = "Homework3 Web Service"
-APP_VERSION = os.environ.get("APP_VERSION", "2.0.1")
+APP_VERSION = "1.0.0"
 DEVELOPER_NAME = "Dmitry Bezyaev"
 
 @app.route('/')
