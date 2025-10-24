@@ -94,6 +94,15 @@ open http://localhost:18081
 curl http://localhost:18081/health
 ```
 
+### Параметры окружения
+Приложение читает версию из переменной окружения `APP_VERSION` (если переменная не задана — используется дефолт из кода).
+
+Пример локального запуска контейнера с версией из env:
+```bash
+docker run --rm -e APP_VERSION=3.0.0 -p 8080:5000 homework3-web:2.0.2
+curl http://localhost:8080/health
+```
+
 ## Масштабирование и лимиты
 До 5 реплик, затем до 6 (на менеджере задач нет — drain):
 ```bash
@@ -120,6 +129,7 @@ docker save homework3-web:2.0.1 | docker exec -i dind-worker2 docker load
 ```bash
 docker --context dind-manager service update \
   --image homework3-web:2.0.1 \
+  --env-add APP_VERSION=2.0.1 \
   --update-parallelism 2 \
   --update-delay 10s \
   homework3-web
@@ -144,3 +154,4 @@ curl http://localhost:18081/health  # version: 1.0.0
 ## Версии
 - v1.0.0 — базовая версия сервиса
 - v2.0.1 — обновлённая версия (для rolling update)
+- v2.0.2 — добавлено чтение версии из переменной окружения
