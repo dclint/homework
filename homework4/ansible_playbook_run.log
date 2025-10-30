@@ -1,0 +1,51 @@
+
+PLAY [Setup Docker on host B] **************************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [ans-b]
+
+TASK [docker_setup : Ensure APT dependencies for Docker are present] ***********
+ok: [ans-b]
+
+TASK [docker_setup : Create keyring directory for Docker] **********************
+ok: [ans-b]
+
+TASK [docker_setup : Download Docker GPG key] **********************************
+ok: [ans-b]
+
+TASK [docker_setup : Convert Docker GPG key to keyring format] *****************
+ok: [ans-b]
+
+TASK [docker_setup : Ensure Docker GPG keyring is world-readable] **************
+ok: [ans-b]
+
+TASK [docker_setup : Determine Ubuntu codename] ********************************
+ok: [ans-b]
+
+TASK [docker_setup : Determine architecture for Docker repo] *******************
+ok: [ans-b]
+
+TASK [docker_setup : Add Docker repository] ************************************
+ok: [ans-b]
+
+TASK [docker_setup : Update apt cache (post repo add)] *************************
+changed: [ans-b]
+
+TASK [docker_setup : Check if Docker packages are available] *******************
+ok: [ans-b]
+
+TASK [docker_setup : Install Docker Engine and plugins via APT] ****************
+ok: [ans-b]
+
+TASK [docker_setup : Install Docker using official script (fallback)] **********
+skipping: [ans-b]
+
+TASK [docker_setup : Ensure Docker service is enabled and running] *************
+ok: [ans-b]
+
+TASK [docker_setup : Add SSH user to docker group for rootless usage] **********
+ok: [ans-b]
+
+PLAY RECAP *********************************************************************
+ans-b                      : ok=14   changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+

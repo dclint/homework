@@ -1,0 +1,9 @@
+---
+- name: Setup Docker on host B
+  hosts: b
+  become: true
+  gather_facts: true
+  roles:
+    - docker_setup
+
+
