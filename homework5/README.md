@@ -1,4 +1,4 @@
-# Homework5: Конфигурация на основе вытягивания (Ansible Pull)
+# Конфигурация на основе вытягивания (Ansible Pull)
 
 ## Задание
 
@@ -333,14 +333,3 @@ SYSTEM_INFO=Linux 6.8.0-86-generic
 
 **Веб-страница:**
 Доступна по адресу `http://192.168.64.3` и содержит информацию о развертывании через ansible-pull.
-
-## Скриншоты
-
-Вывод выполнения команды `ansible-pull` сохранен в файле `ansible_pull_output.log`.
-
-Для создания скриншота выполните команду в терминале:
-```bash
-multipass shell ans-b
-sudo ansible-pull -U https://gitlab.com/dmitrybezyaev/homework.git -d /tmp/ansible-pull -i localhost, --checkout main homework5/local.yml
-```
-Затем сделайте скриншот вывода терминала.
