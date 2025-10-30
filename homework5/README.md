@@ -8,26 +8,14 @@
 
 `ansible-pull` — это утилита для выполнения Ansible плейбуков локально на целевой машине, автоматически клонируя конфигурацию из git репозитория. Это удобно для управления конфигурацией множества серверов, которые самостоятельно вытягивают и применяют конфигурацию.
 
-## Структура проекта
-
-```
-homework5/
-├── README.md           # Этот отчет
-├── local.yml          # Локальный плейбук для ansible-pull
-└── screenshots/       # Скриншоты выполнения
-```
-
-## Выполненные шаги
+## Выполненные задачи
 
 ### 1. Подготовка репозитория
 
-Конфигурация размещена в git репозитории по адресу:
-```
-gitlab.com:dmitrybezyaev/homework.git
-```
-
-Ветка: `main`
-Путь к плейбуку: `homework5/local.yml`
+Конфигурация размещена в git репозитории:
+- URL: `https://gitlab.com/dmitrybezyaev/homework.git`
+- Ветка: `main`
+- Путь к плейбуку: `homework5/local.yml`
 
 ### 2. Настройка целевой виртуальной машины
 
@@ -35,42 +23,24 @@ gitlab.com:dmitrybezyaev/homework.git
 
 ### 3. Установка Ansible на целевой машине
 
-```bash
-sudo apt update
-sudo apt install -y ansible git
-```
+Установлен Ansible версии 2.16.3 и git для работы с репозиторием.
 
 ### 4. Выполнение ansible-pull
 
-На целевой машине выполнен `ansible-pull` для вытягивания и применения конфигурации:
+Выполнен `ansible-pull` для вытягивания и применения конфигурации из репозитория.
 
-```bash
-sudo ansible-pull \
-  -U https://gitlab.com/dmitrybezyaev/homework.git \
-  -d /tmp/ansible-pull \
-  -i localhost, \
-  --checkout main \
-  local.yml
+## Структура проекта
+
 ```
-
-## Содержимое YML-файла
-
-### `local.yml`
-
-Полное содержимое плейбука см. в файле `local.yml` в этом репозитории.
-
-Плейбук выполняет следующие задачи:
-- Обновление apt кэша
-- Установка необходимых пакетов (htop, curl, wget, git, vim, net-tools)
-- Создание директории приложения `/opt/myapp`
-- Создание конфигурационного файла
-- Создание веб-страницы с информацией о развертывании
-- Установка и настройка nginx для обслуживания приложения
-- Запуск nginx
+homework5/
+├── README.md                    # Этот отчет
+├── local.yml                   # Локальный плейбук для ansible-pull
+└── ansible_pull_output.log     # Лог выполнения ansible-pull
+```
 
 ## Последовательность выполненных команд
 
-```
+```bash
 # 1. Подключение к целевой машине
 multipass shell ans-b
 
@@ -87,27 +57,290 @@ sudo ansible-pull \
   -d /tmp/ansible-pull \
   -i localhost, \
   --checkout main \
-  local.yml
+  homework5/local.yml
 
 # 5. Проверка результата
 ls -la /opt/myapp/
 cat /opt/myapp/config.conf
 systemctl status nginx
-
-# 6. Проверка веб-страницы
 curl http://localhost
 ```
 
-## Результаты выполнения
+## Логика выбора содержимого local.yml
 
-После выполнения `ansible-pull`:
+Содержимое плейбука `local.yml` выбрано из следующих соображений:
+
+### 1. Демонстрация различных типов задач Ansible
+Плейбук демонстрирует основные возможности Ansible:
+- Управление пакетами через `apt` (установка пакетов, обновление кэша)
+- Работа с файловой системой (`file` для создания директорий)
+- Создание файлов с контентом (`copy` с шаблонами)
+- Управление сервисами (`service` для запуска и включения)
+- Handlers для перезапуска сервисов при изменении конфигурации
+- Использование переменных Ansible (`{{ ansible_hostname }}`, `{{ ansible_date_time.iso8601 }}`)
+
+### 2. Визуально проверяемый результат
+Включены веб-страница и веб-сервер nginx:
+- Результат работы можно проверить, открыв страницу в браузере
+- Наглядно видно, что развертывание прошло успешно
+- Удобно для демонстрации и скриншотов в отчете
+
+### 3. Типичный сценарий использования ansible-pull
+Выбранные задачи отражают типичные сценарии применения `ansible-pull`:
+- Первоначальная настройка серверов (установка пакетов)
+- Развертывание приложений (создание директорий и файлов)
+- Настройка веб-серверов (nginx)
+- Создание конфигурационных файлов с использованием системных переменных
+
+### 4. Баланс сложности
+Плейбук демонстрирует:
+- Достаточную сложность для демонстрации возможностей
+- Типичные паттерны использования Ansible
+- Хорошие практики (handlers, использование фактов)
+
+### 5. Проверка работы переменных Ansible
+Конфигурационный файл использует переменные из `gather_facts`:
+- Подтверждает корректную работу сбора фактов
+- Демонстрирует использование системной информации в шаблонах
+
+**Вывод:** Содержимое выбрано для демонстрации возможностей `ansible-pull` и получения визуально проверяемого результата развертывания.
+
+## Содержимое YML-файла
+
+### `local.yml`
+
+```yaml
+---
+# Локальный плейбук для ansible-pull
+# Этот плейбук будет выполнен на целевой машине после клонирования из git репозитория
+
+- name: Configure system using ansible-pull
+  hosts: localhost
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install essential packages
+      ansible.builtin.apt:
+        name:
+          - htop
+          - curl
+          - wget
+          - git
+          - vim
+          - net-tools
+        state: present
+
+    - name: Create application directory
+      ansible.builtin.file:
+        path: /opt/myapp
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Create configuration file
+      ansible.builtin.copy:
+        dest: /opt/myapp/config.conf
+        content: |
+          # Application Configuration
+          # Generated by Ansible Pull
+          SERVER_NAME={{ ansible_hostname }}
+          DEPLOYMENT_DATE={{ ansible_date_time.iso8601 }}
+          SYSTEM_INFO={{ ansible_system }} {{ ansible_kernel }}
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Create web page
+      ansible.builtin.copy:
+        dest: /opt/myapp/index.html
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head>
+              <title>Ansible Pull Deployment</title>
+              <style>
+                  body {
+                      font-family: Arial, sans-serif;
+                      max-width: 800px;
+                      margin: 50px auto;
+                      padding: 20px;
+                      background: #f5f5f5;
+                  }
+                  .container {
+                      background: white;
+                      padding: 30px;
+                      border-radius: 8px;
+                      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                  }
+                  h1 { color: #333; }
+                  .info { margin: 15px 0; }
+                  .info strong { color: #555; }
+              </style>
+          </head>
+          <body>
+              <div class="container">
+                  <h1>✅ Deployment Successful!</h1>
+                  <p>This page was deployed using <strong>ansible-pull</strong>.</p>
+                  <div class="info">
+                      <strong>Hostname:</strong> {{ ansible_hostname }}<br>
+                      <strong>System:</strong> {{ ansible_system }} {{ ansible_kernel }}<br>
+                      <strong>Date:</strong> {{ ansible_date_time.iso8601 }}
+                  </div>
+              </div>
+          </body>
+          </html>
+        owner: root
+        group: root
+        mode: '0644'
+      delegate_to: localhost
+
+    - name: Ensure nginx is installed
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Configure nginx to serve application
+      ansible.builtin.copy:
+        dest: /etc/nginx/sites-available/myapp
+        content: |
+          server {
+              listen 80;
+              server_name {{ ansible_default_ipv4.address }} {{ ansible_hostname }};
+              
+              root /opt/myapp;
+              index index.html;
+              
+              location / {
+                  try_files $uri $uri/ =404;
+              }
+          }
+        owner: root
+        group: root
+        mode: '0644'
+      notify: restart nginx
+
+    - name: Enable nginx site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/myapp
+        dest: /etc/nginx/sites-enabled/myapp
+        state: link
+      notify: restart nginx
+
+    - name: Remove default nginx site
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: restart nginx
+
+    - name: Ensure nginx is running and enabled
+      ansible.builtin.service:
+        name: nginx
+        enabled: true
+        state: started
+
+  handlers:
+    - name: restart nginx
+      ansible.builtin.service:
+        name: nginx
+        state: restarted
+```
+
+## Результаты выполнения ansible-pull
+
+```
+PLAY [Configure system using ansible-pull] *************************************
+
+TASK [Gathering Facts] *********************************************************
+ok: [localhost]
+
+TASK [Update apt cache] ********************************************************
+ok: [localhost]
+
+TASK [Install essential packages] **********************************************
+changed: [localhost]
+
+TASK [Create application directory] ********************************************
+changed: [localhost]
+
+TASK [Create configuration file] ***********************************************
+changed: [localhost]
+
+TASK [Create web page] *********************************************************
+changed: [localhost]
+
+TASK [Ensure nginx is installed] ***********************************************
+changed: [localhost]
+
+TASK [Configure nginx to serve application] ************************************
+changed: [localhost]
+
+TASK [Enable nginx site] *******************************************************
+changed: [localhost]
+
+TASK [Remove default nginx site] ***********************************************
+changed: [localhost]
+
+TASK [Ensure nginx is running and enabled] *************************************
+ok: [localhost]
+
+RUNNING HANDLER [restart nginx] ************************************************
+changed: [localhost]
+
+PLAY RECAP *********************************************************************
+localhost                  : ok=12   changed=9    unreachable=0    failed=0    skipped=0
+```
+
+### Проверка результатов
+
+После выполнения ansible-pull:
+
 - ✅ Конфигурация успешно вытянута из git репозитория
-- ✅ Все задачи плейбука выполнены
+- ✅ Все задачи плейбука выполнены (12 задач, 9 изменений)
 - ✅ Приложение развернуто в `/opt/myapp`
-- ✅ Nginx настроен и запущен
+- ✅ Создан конфигурационный файл с информацией о системе
+- ✅ Создана веб-страница
+- ✅ Nginx установлен, настроен и запущен
 - ✅ Веб-страница доступна по адресу машины
+
+**Проверка файлов:**
+```bash
+$ ls -la /opt/myapp/
+-rw-r--r-- 1 root root  146 Oct 31 02:21 config.conf
+-rw-r--r-- 1 root root  960 Oct 31 02:21 index.html
+```
+
+**Содержимое config.conf:**
+```
+# Application Configuration
+# Generated by Ansible Pull
+SERVER_NAME=ans-b
+DEPLOYMENT_DATE=2025-10-30T23:21:07Z
+SYSTEM_INFO=Linux 6.8.0-86-generic
+```
+
+**Статус nginx:**
+```
+● nginx.service - A high performance web server and a reverse proxy server
+     Loaded: loaded (/usr/lib/systemd/system/nginx.service; enabled; preset: enabled)
+     Active: active (running) since Fri 2025-10-31 02:21:24 MSK
+```
+
+**Веб-страница:**
+Доступна по адресу `http://192.168.64.3` и содержит информацию о развертывании через ansible-pull.
 
 ## Скриншоты
 
-Скриншоты выполнения команды `ansible-pull` и результатов развертывания находятся в папке `screenshots/`.
+Вывод выполнения команды `ansible-pull` сохранен в файле `ansible_pull_output.log`.
 
+Для создания скриншота выполните команду в терминале:
+```bash
+multipass shell ans-b
+sudo ansible-pull -U https://gitlab.com/dmitrybezyaev/homework.git -d /tmp/ansible-pull -i localhost, --checkout main homework5/local.yml
+```
+Затем сделайте скриншот вывода терминала.
