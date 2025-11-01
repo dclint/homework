@@ -1,0 +1,35 @@
+---
+# Deploy Docker Registry as a service in Docker Swarm
+
+- name: Create directory for registry data
+  ansible.builtin.file:
+    path: /data/registry
+    state: directory
+    mode: '0755'
+    owner: root
+    group: root
+
+- name: Check if registry service already exists
+  ansible.builtin.command:
+    cmd: docker service ls --filter name=registry --format '{{ "{{" }}.Name{{ "}}" }}'
+  register: registry_service
+  changed_when: false
+  failed_when: false
+
+- name: Deploy Docker Registry service
+  ansible.builtin.command:
+    cmd: >
+      docker service create
+      --name registry
+      --publish published=5000,target=5000
+      --constraint 'node.role==manager'
+      --mount type=bind,source=/data/registry,destination=/var/lib/registry
+      --replicas 1
+      registry:2
+  when: registry_service.stdout == ''
+  register: registry_create_output
+
+- name: Display registry deployment message
+  ansible.builtin.debug:
+    msg: "Docker Registry deployed successfully at {{ ansible_host }}:5000"
+

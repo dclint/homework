@@ -1,0 +1,42 @@
+---
+# Configure insecure registry on all Docker hosts
+
+- name: Get manager IP address
+  ansible.builtin.set_fact:
+    manager_ip: "{{ hostvars[groups['manager'][0]]['ansible_host'] }}"
+  when: groups['manager'] is defined
+  run_once: true
+
+- name: Get manager IP from inventory
+  ansible.builtin.set_fact:
+    manager_ip: "{{ ansible_host }}"
+  when: groups['manager'] is not defined
+
+- name: Ensure /etc/docker directory exists
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    mode: '0755'
+    owner: root
+    group: root
+
+- name: Configure insecure registry for Docker daemon
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: |
+      {
+        "insecure-registries": ["{{ manager_ip }}:5000"]
+      }
+    mode: '0644'
+    owner: root
+    group: root
+
+- name: Restart Docker service to apply registry config
+  ansible.builtin.service:
+    name: docker
+    state: restarted
+
+- name: Display registry configuration message
+  ansible.builtin.debug:
+    msg: "Insecure registry configured: {{ manager_ip }}:5000"
+

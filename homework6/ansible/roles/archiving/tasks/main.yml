@@ -1,0 +1,57 @@
+---
+# Setup hourly archiving of database
+
+- name: Create backups directory on manager node
+  ansible.builtin.file:
+    path: /backups
+    state: directory
+    mode: '0755'
+    owner: root
+    group: root
+
+- name: Copy backup script to manager node
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/backup.sh"
+    dest: /usr/local/bin/backup_db.sh
+    mode: '0755'
+    owner: root
+    group: root
+
+- name: Get control host IP address
+  ansible.builtin.set_fact:
+    control_host_ip: "{{ hostvars[groups['control'][0]]['ansible_host'] }}"
+    control_host_user: "{{ hostvars[groups['control'][0]]['ansible_user'] }}"
+  when: groups['control'] is defined
+  run_once: true
+
+- name: Create backup directory on control host
+  delegate_to: localhost
+  ansible.builtin.file:
+    path: "{{ ansible_user_dir }}/homework6_backups"
+    state: directory
+    mode: '0755'
+
+- name: Check if cron job already exists
+  ansible.builtin.command:
+    cmd: crontab -l | grep -q "backup_db.sh"
+  register: cron_exists
+  changed_when: false
+  failed_when: false
+
+- name: Add cron job for hourly backups
+  ansible.builtin.cron:
+    name: "Hourly PostgreSQL backup for Homework 6"
+    minute: "0"
+    job: "CONTROL_HOST={{ control_host_ip | default('') }} CONTROL_USER={{ control_host_user | default('ubuntu') }} /usr/local/bin/backup_db.sh >> /var/log/homework6-backup.log 2>&1"
+    state: present
+  when: not cron_exists.rc == 0
+
+- name: Display archiving setup message
+  ansible.builtin.debug:
+    msg: |
+      Archiving configured successfully:
+      - Backups created hourly in /backups on {{ inventory_hostname }}
+      - Backup script: /usr/local/bin/backup_db.sh
+      - Cron job scheduled every hour at :00
+      - Backups automatically copied to control host: {{ control_host_ip | default('Not configured') }}
+

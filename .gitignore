@@ -1,0 +1,10 @@
+
+# Homework 6
+homework6/**/__pycache__/
+homework6/**/*.pyc
+homework6/**/._*
+homework6/**/.DS_Store
+homework6/**/*.log
+homework6/**/*.tar.gz
+homework6/**/*~
+

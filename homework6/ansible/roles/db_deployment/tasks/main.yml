@@ -1,0 +1,85 @@
+---
+# Deploy PostgreSQL database in Docker Swarm
+
+- name: Create directory for PostgreSQL data
+  ansible.builtin.file:
+    path: /data/postgres
+    state: directory
+    mode: '0755'
+    owner: root
+    group: root
+
+- name: Create overlay network for services
+  ansible.builtin.command:
+    cmd: docker network create --driver overlay --attachable homework6_network
+  register: network_create
+  changed_when: network_create.rc == 0
+  failed_when: network_create.rc != 0 and 'already exists' not in network_create.stderr
+
+- name: Check if PostgreSQL service already exists
+  ansible.builtin.command:
+    cmd: docker service ls --filter name=postgres --format '{{ "{{" }}.Name{{ "}}" }}'
+  register: postgres_service
+  changed_when: false
+  failed_when: false
+
+- name: Deploy PostgreSQL service
+  ansible.builtin.command:
+    cmd: >
+      docker service create
+      --name postgres
+      --network homework6_network
+      --constraint 'node.role==manager'
+      --mount type=bind,source=/data/postgres,destination=/var/lib/postgresql/data
+      --env POSTGRES_DB=homework6
+      --env POSTGRES_USER=homework6_user
+      --env POSTGRES_PASSWORD=homework6_password
+      --replicas 1
+      postgres:15-alpine
+  when: postgres_service.stdout == ''
+  register: postgres_create_output
+
+- name: Wait for PostgreSQL to be ready
+  ansible.builtin.pause:
+    seconds: 10
+  when: postgres_create_output.changed | default(false)
+
+- name: Check if postgres is running
+  ansible.builtin.shell:
+    cmd: docker service ps postgres --filter "desired-state=running" --format '{{ "{{" }}.CurrentState{{ "}}" }}' | grep -q Running
+  register: postgres_running
+  failed_when: false
+  until: postgres_running.rc == 0
+  retries: 30
+  delay: 2
+
+- name: Wait additional time for PostgreSQL to be fully ready
+  ansible.builtin.pause:
+    seconds: 5
+  when: postgres_create_output.changed | default(false)
+
+- name: Find running postgres container
+  ansible.builtin.shell:
+    cmd: docker ps --filter "name=postgres" --format "{{ "{{" }}.ID{{ "}}" }}" | head -n1
+  register: postgres_container_id
+  changed_when: false
+
+- name: Initialize database schema
+  ansible.builtin.command:
+    cmd: >
+      docker exec {{ postgres_container_id.stdout }}
+      psql -U homework6_user -d homework6 -c
+      "CREATE TABLE IF NOT EXISTS access_logs (
+        id SERIAL PRIMARY KEY,
+        timestamp TIMESTAMP NOT NULL,
+        client_ip VARCHAR(45) NOT NULL
+      );"
+  register: schema_init
+  changed_when: '"CREATE TABLE" in schema_init.stdout'
+  when: postgres_container_id.stdout != ''
+  failed_when: false
+
+- name: Display database deployment message
+  ansible.builtin.debug:
+    msg: "PostgreSQL database deployed successfully with access_logs table"
+

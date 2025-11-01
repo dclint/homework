@@ -1,0 +1,135 @@
+---
+# Deploy web application to Docker Swarm
+
+- name: Check if Docker is installed on control host
+  ansible.builtin.command:
+    cmd: which docker
+  register: docker_check
+  changed_when: false
+  failed_when: false
+
+- name: Install Docker on control host
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose
+    state: present
+    update_cache: true
+  when: docker_check.rc != 0
+  become: true
+
+- name: Add user to docker group on control host
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    groups: docker
+    append: true
+  when: docker_check.rc != 0
+  become: true
+
+- name: Start Docker service on control host
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+  when: docker_check.rc != 0
+  become: true
+
+- name: Wait for Docker to be ready
+  ansible.builtin.pause:
+    seconds: 5
+  when: docker_check.rc != 0
+
+- name: Ensure /etc/docker directory exists
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    mode: '0755'
+    owner: root
+    group: root
+  become: true
+
+- name: Configure insecure registry on control host
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: |
+      {
+        "insecure-registries": ["{{ hostvars[groups['manager'][0]]['ansible_host'] }}:5000"]
+      }
+    mode: '0644'
+    owner: root
+    group: root
+  become: true
+
+- name: Restart Docker to apply registry config
+  ansible.builtin.service:
+    name: docker
+    state: restarted
+  become: true
+
+- name: Wait for Docker to be ready after restart
+  ansible.builtin.pause:
+    seconds: 5
+
+- name: Copy web application files to temporary directory
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../web_app/"
+    dest: /tmp/web_app
+    mode: preserve
+
+- name: Build Docker image for web application
+  ansible.builtin.command:
+    cmd: docker build -t homework6-web:latest /tmp/web_app
+  become: true
+  register: docker_build
+
+- name: Get manager IP address
+  ansible.builtin.set_fact:
+    manager_ip: "{{ hostvars[groups['manager'][0]]['ansible_host'] }}"
+
+- name: Tag image for registry
+  ansible.builtin.command:
+    cmd: docker tag homework6-web:latest {{ manager_ip }}:5000/homework6-web:latest
+  become: true
+
+- name: Push image to registry
+  ansible.builtin.command:
+    cmd: docker push {{ manager_ip }}:5000/homework6-web:latest
+  become: true
+  register: docker_push
+
+- name: Clean up temporary web app directory
+  ansible.builtin.file:
+    path: /tmp/web_app
+    state: absent
+
+- name: Check if web service already exists
+  delegate_to: "{{ groups['manager'][0] }}"
+  ansible.builtin.command:
+    cmd: docker service ls --filter name=web_app --format '{{ "{{" }}.Name{{ "}}" }}'
+  register: web_service
+  changed_when: false
+  failed_when: false
+
+- name: Deploy web application service
+  delegate_to: "{{ groups['manager'][0] }}"
+  ansible.builtin.command:
+    cmd: >
+      docker service create
+      --name web_app
+      --publish published=80,target=80
+      --network homework6_network
+      --constraint 'node.role==worker'
+      --replicas 3
+      --env DB_HOST=postgres
+      --env DB_PORT=5432
+      --env DB_NAME=homework6
+      --env DB_USER=homework6_user
+      --env DB_PASSWORD=homework6_password
+      {{ manager_ip }}:5000/homework6-web:latest
+  when: web_service.stdout == ''
+  register: web_create_output
+
+- name: Display web deployment message
+  ansible.builtin.debug:
+    msg: "Web application deployed successfully with 3 replicas"
+

@@ -1,0 +1,79 @@
+---
+- name: Homework 6 - Docker Swarm Infrastructure Setup
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  
+  tasks:
+    - name: Display start message
+      ansible.builtin.debug:
+        msg: "Starting Homework 6 infrastructure deployment"
+
+- name: Setup SSH keys for passwordless access
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_user: ubuntu
+    ansible_user_dir: /home/ubuntu
+  roles:
+    - ssh_setup
+
+- name: Install Docker on Swarm nodes
+  hosts: swarm
+  gather_facts: true
+  roles:
+    - docker_install
+
+- name: Initialize Docker Swarm cluster on manager
+  hosts: manager
+  gather_facts: true
+  roles:
+    - docker_swarm_setup
+
+- name: Join workers to Docker Swarm cluster
+  hosts: workers
+  gather_facts: true
+  roles:
+    - docker_swarm_setup
+
+- name: Configure insecure registry on all hosts
+  hosts: swarm
+  gather_facts: true
+  roles:
+    - docker_registry_config
+
+- name: Deploy Docker Registry
+  hosts: manager
+  gather_facts: true
+  roles:
+    - registry_deployment
+
+- name: Deploy PostgreSQL database
+  hosts: manager
+  gather_facts: true
+  roles:
+    - db_deployment
+
+- name: Deploy web application
+  hosts: control
+  gather_facts: true
+  roles:
+    - web_deployment
+
+- name: Setup hourly archiving
+  hosts: manager
+  gather_facts: true
+  roles:
+    - archiving
+
+- name: Display completion message
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  
+  tasks:
+    - name: Display completion message
+      ansible.builtin.debug:
+        msg: "Homework 6 infrastructure deployment completed successfully!"
+

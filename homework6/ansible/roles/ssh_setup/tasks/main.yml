@@ -1,0 +1,34 @@
+---
+- name: Check if SSH key exists
+  ansible.builtin.stat:
+    path: "{{ ansible_user_dir }}/.ssh/id_ed25519.pub"
+  register: ssh_key_exists
+
+- name: Generate SSH key if it doesn't exist
+  ansible.builtin.command:
+    cmd: ssh-keygen -t ed25519 -f "{{ ansible_user_dir }}/.ssh/id_ed25519" -N "" -C "ansible-homework6"
+    creates: "{{ ansible_user_dir }}/.ssh/id_ed25519"
+  when: not ssh_key_exists.stat.exists
+
+- name: Read public SSH key
+  ansible.builtin.slurp:
+    src: "{{ ansible_user_dir }}/.ssh/id_ed25519.pub"
+  register: ssh_public_key
+
+- name: Add public key to authorized_keys on swarm nodes
+  ansible.builtin.authorized_key:
+    user: ubuntu
+    state: present
+    key: "{{ ssh_public_key.content | b64decode | trim }}"
+    manage_dir: true
+  delegate_to: "{{ item }}"
+  vars:
+    ansible_user: ubuntu
+    ansible_ssh_private_key_file: "{{ ansible_user_dir }}/.ssh/id_ed25519"
+  loop: "{{ groups['swarm'] }}"
+  become: false
+
+- name: Display SSH connection established message
+  ansible.builtin.debug:
+    msg: "SSH key configured successfully for all swarm nodes"
+
